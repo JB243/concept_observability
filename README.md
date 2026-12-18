@@ -1,6 +1,6 @@
-# Pilot-4 concept observability — release code
+# Concept observability — release code
 
-Code that produces `reference/pilot4_observability_report.pdf` (Visium MI cohort: per-section, per-condition-group and all-sample concept observability; certified emergence E / disappearance D events) and `reference/pilot4_observability_events.csv`.
+Code that produces `reference/observability_report.pdf` (Visium MI cohort: per-section, per-condition-group and all-sample concept observability; certified emergence E / disappearance D events) and `reference/observability_events.csv`.
 
 ## What it does (one paragraph)
 For each spot the RNA embedding `U` and H&E embedding `V` (40-d PCA each, Harmony-integrated per group, standardized) are mixed as `Z(α) = (1-α)U + αV`, α = 0, 0.1, …, 1. A *concept* is a column of a random spatial family (balls, Eden blobs, graph-Gaussian bumps, Voronoi cells, union/contrast pairs). `r(α) = 1 - ||e||²` is its ridge recoverability from `Z(α)` (leave-one-patient-out for shared concepts). E/D are interior excursions beyond the endpoint reference by δ = 0.05; "certified" uses a calibrated radius ρ̂ = min(ρ₊, ρ̂₋) from planted positive controls and screened negative controls, "nominal" uses ρ = 0. See the report for definitions and results.
@@ -33,7 +33,7 @@ export PILOT_ANNOT_DIR=/path/to/annotation  WORK=/path/to/workdir  PY=python  CU
 ./run_all.sh                                   # all stages
 SKIP_PROTOCOL=1 FROM=B ./run_all.sh            # reuse an existing $WORK/data5/protocol.pkl (the slowest step)
 ```
-Stages: **A** data + Harmony → `data3/all28.pkl`, `data4/all28_int.pkl`, `data4/int_meta.pkl`; **B** per-section protocol → `data5/protocol.pkl`, `data5/select.pkl`; **C** registration, shared-concept graph/ridge, controls, hull, certification → `data6/*.pkl`; **D** the same on all 28 sections jointly (`*_ALL`, global Harmony embedding in `data6/all_global.pkl`); **E** annotation, figures, `report/obs/*.tex`, `pilot4_observability_events.csv`; **F** `pdflatex` ×2 in `report/obs`, then `verify.py`. `FROM=<A..F>` starts at a stage.
+Stages: **A** data + Harmony → `data3/all28.pkl`, `data4/all28_int.pkl`, `data4/int_meta.pkl`; **B** per-section protocol → `data5/protocol.pkl`, `data5/select.pkl`; **C** registration, shared-concept graph/ridge, controls, hull, certification → `data6/*.pkl`; **D** the same on all 28 sections jointly (`*_ALL`, global Harmony embedding in `data6/all_global.pkl`); **E** annotation, figures, `report/obs/*.tex`, `observability_events.csv`; **F** `pdflatex` ×2 in `report/obs`, then `verify.py`. `FROM=<A..F>` starts at a stage.
 
 All scripts are run from `$WORK` (relative paths `data3/` … `data6/`, `figs7/`, `report/obs/`) and read these environment variables: `PILOT_ANNOT_DIR`, `PILOT_DATA` (embedding pickle, default `data4/all28_int.pkl`), `REGFILE`, `TAG`, `GRPS` (the all-sample step sets them), `N_PROC`, `NREP` (positive-control replicates, default 20), `EVENTS_CSV`.
 
