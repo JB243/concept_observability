@@ -1,0 +1,6 @@
+{"CTRL": {"lam": 0.3, "rho_hat": 0.009, "E_cert": 0, "D_cert": 2, "E_nom": 0, "D_nom": 3},
+ "RZ":   {"lam": 0.1, "rho_hat": 0.0395, "E_cert": 0, "D_cert": 20, "E_nom": 3, "D_nom": 62},
+ "BZ":   {"lam": 0.3, "rho_hat": 0.0475, "E_cert": 0, "D_cert": 0, "E_nom": 0, "D_nom": 7},
+ "IZ":   {"lam": 0.1, "rho_hat": 0.0345, "E_cert": 0, "D_cert": 20, "E_nom": 10, "D_nom": 157},
+ "FZ":   {"lam": 0.1, "rho_hat": 0.017, "E_cert": 2, "D_cert": 20, "E_nom": 6, "D_nom": 51},
+ "ALL":  {"lam": 0.03, "rho_hat": 0.037, "E_cert": 3, "D_cert": 235, "E_nom": 42, "D_nom": 698}}
