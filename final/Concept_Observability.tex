@@ -1,0 +1,458 @@
+% ECE 563 term project. Compile twice with pdfLaTeX from this directory.
+% All references, equations, and tables are included in this file.
+% The six PNG files in figures/ are the original images from the author's draft.
+\documentclass[11pt,letterpaper,onecolumn]{article}
+\usepackage[letterpaper,left=0.92in,right=0.92in,top=0.89in,bottom=0.85in,headheight=14pt,headsep=16pt,footskip=28pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,mathptmx}
+\usepackage[scaled=0.90]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{graphicx,booktabs,tabularx,caption}
+\usepackage{microtype,titlesec,fancyhdr,xcolor,cite}
+\usepackage{hyperref}
+\definecolor{ink}{RGB}{27,49,65}
+\definecolor{link}{RGB}{25,73,98}
+\definecolor{running}{RGB}{67,81,90}
+\hypersetup{pdftitle={Concept Observability Under RNA-H\&E Fusion},
+  pdfauthor={Jeongbin Park},pdfsubject={ECE 563, Hybrid Control Systems, Fall 2026},
+  colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link,bookmarksnumbered=true}
+\urlstyle{same}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\sffamily\color{running}J. Park\quad / \quad Concept Observability Under RNA--H\&E Fusion}
+\fancyhead[R]{\footnotesize\sffamily\color{running}ECE 563\quad Fall 2026}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\renewcommand{\thetable}{\Roman{table}}
+\titleformat{\section}{\large\bfseries\color{ink}}{\thesection.}{0.55em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{ink}}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{11pt plus 2pt minus 1pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 1pt minus 1pt}{3pt}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt,singlelinecheck=false}
+\captionsetup[table]{position=top}
+\renewcommand{\figurename}{Fig.}
+\setlength{\parskip}{2.4pt plus 0.5pt minus 0.3pt}
+\setlength{\parindent}{1.2em}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\jot}{3pt}
+\raggedbottom
+\widowpenalty=5000
+\clubpenalty=5000
+\newcommand{\HE}{H\&E}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\norm}[1]{\lVert #1\rVert_2}
+\newcommand{\frob}[1]{\lVert #1\rVert_F}
+\newcommand{\rh}{\widehat{\rho}}
+\newcommand{\bh}{\widehat b}
+\newcommand{\term}[1]{\par\noindent\textit{#1.}\enspace}
+\newcommand{\paperref}[2]{\href{https://doi.org/#1}{#2}}
+\newcommand{\plate}[3]{%
+  \par\noindent\textbf{#1}\enspace\textit{#2}\par\nobreak
+  \noindent\makebox[\linewidth][c]{\includegraphics[width=\platewidth\linewidth]{figures/#3.png}}\par}
+\newcommand{\platewidth}{1}
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\small\sffamily\color{running}University of Michigan \enspace $\cdot$ \enspace ECE 563, Hybrid Control Systems \enspace $\cdot$ \enspace Fall 2026\par}
+\vspace{10pt}
+{\fontsize{22}{26}\selectfont\bfseries\color{ink}Concept Observability Under RNA--H\&E Fusion\par}
+\vspace{7pt}
+{\large Jeongbin Park\textsuperscript{1,2}\par}
+\vspace{2pt}
+{\small \textsuperscript{1}Gilbert S. Omenn Department of Computational Medicine and Bioinformatics\\
+\textsuperscript{2}Electrical and Computer Engineering, University of Michigan, Ann Arbor, MI, USA\par}
+\end{center}
+\vspace{3pt}
+\begingroup\small
+\noindent\textbf{\textit{Abstract}---}A spatial pattern that can be recovered from both gene expression and histology can become harder to recover when the two are combined. I studied this effect in 97,358 paired spots from 28 human cardiac tissue sections. I varied the weight in a linear mixture of RNA and hematoxylin and eosin (H\&E) image embeddings, then used a ridge decoder to reconstruct spatial patterns. A hybrid monitor records when recoverability rises above or falls below both unimodal baselines by a fixed margin. Bounds on the ridge residual certify these changes under bounded perturbations of the embeddings. Within sections, 344 of 106,959 section--concept pairs showed certified disappearance and none showed certified emergence at the selected penalty. With a decoder trained on other patients in the same tissue condition, I found 62 disappearances and two emergences. After orthogonal alignment and recalibration, none of the five condition-specific analyses yielded a certified disappearance. Random rotations rarely reproduced the same events, although some involved overlapping regions of tissue. A change in recoverability can therefore be robust to small perturbations and still depend on how the two sets of axes are paired.\par
+\smallskip
+\noindent\textbf{\textit{Index Terms}---}Hybrid systems, robustness, multimodal fusion, spatial transcriptomics, ridge regression.\par
+\endgroup
+
+\section{Introduction}
+Multimodal models, including vision--language models in computational pathology~\cite{lu}, combine observations of the same specimen from different sources. Spatial transcriptomics offers a direct way to study what is retained in this process. At a given tissue spot, gene expression describes its molecular composition and an \HE{} image shows its local structure~\cite{kuppe}. Both may identify the same fibrotic region. If each modality makes that region easy to locate, how well can a decoder locate it after the two representations are mixed?
+
+I study this question by varying the mixing weight between gene expression (RNA) and \HE{} image embeddings. A \emph{concept} is a spatial pattern, represented by one weight per spot. I use the term \emph{observability} operationally to describe how well a specified decoder reconstructs those weights. A loss of observability means that reconstruction becomes harder for that decoder. The underlying tissue and the target pattern stay fixed throughout the experiment.
+
+Inspired by safety properties in hybrid systems and quantitative monitoring~\cite{donze}, I frame preservation as a sampled invariance requirement. Recoverability should stay within the range established by the two unimodal embeddings, up to a prespecified tolerance, at every tested weight. A single intermediate weight can witness a violation. I certify \emph{emergence} when the lower bound at that weight exceeds the stronger endpoint's upper bound by the tolerance, and \emph{disappearance} when the upper bound falls below the weaker endpoint's lower bound by the same tolerance.
+
+I derive separate bounds for a decoder refitted on a perturbed section and a decoder trained on other patients and held fixed. I then ask whether the detected events recur across patients and whether the same regions are recovered when the axes of one embedding change. The latter check matters because the two modalities share spot locations, while their principal components are estimated separately.
+
+The three analyses address different questions. A within-section fit asks whether a pattern can be read out on the section where it was defined. A condition-specific decoder asks whether a shared pattern can be recovered in another patient with the same tissue condition. Pooling all sections changes the graph on which concepts are defined and asks how well a single decoder transfers across the full cohort.
+\clearpage
+
+\section{Related Work}
+\subsection{Shared representations and multimodal information}
+The Platonic Representation Hypothesis suggests that models trained on different data can converge toward similar representations~\cite{huh}. Balestriero and LeCun give conditions under which separately trained joint-embedding predictive architectures agree up to an orthogonal transformation~\cite{jepa}. Even in that setting, agreement of the underlying geometry leaves the relative orientation of the axes open. For a weighted sum, this distinction has a practical consequence. Reversing one axis preserves distances within a modality and can change the contribution of that modality to the sum.
+
+Partial information decomposition distinguishes information shared by two sources, information unique to either source, and information available through their interaction~\cite{pid}. Richter et al.~\cite{richter} use this framework to study multimodal cell models and introduce the Synergistic Information Score (SIS). They show how alignment objectives can favor linearly correlated features and miss synergistic interactions. CoMM~\cite{comm} learns a joint representation in which modalities can interact during training. Here, the encoders are frozen. I use a relative gain inspired by SIS as a descriptive comparison and test whether the absolute change in a specific spatial pattern survives perturbations.
+
+\subsection{Probing concepts and spatial patterns}
+Voita and Titov~\cite{mdl} ask how efficiently labels can be encoded given a representation. SPARC~\cite{sparc} learns sparse features that correspond across models and modalities. In this project, I specify each concept before varying the fusion weight. Using the same spatial target at both endpoints and every intermediate weight makes the change in its reconstruction error directly interpretable.
+
+SpaGCN~\cite{spagcn} integrates gene expression, spatial location, and histology to identify tissue domains. ARGO~\cite{argo} uses Gaussian processes to locate intervals along biological trajectories where measurements differ across conditions. Here the trajectory is a controlled sweep through mixing weights. Its endpoints supply the reference range for each concept, and the allowed departure is specified in units of recoverability.
+
+\subsection{Bounded uncertainty and hybrid monitoring}
+Ozay et al.~\cite{ozay} study which affine models and switching sequences can explain observations under bounded noise. I use a related set-membership perspective to ask whether an admissible perturbation could remove an apparent change in recoverability. The continuous variable in my model is the mixing weight. The discrete state records the direction of a certified excursion. This separates the magnitude of a nominal effect from the margin that can be guaranteed throughout an uncertainty set.
+
+\section{Methods}
+\subsection{Paired measurements and preprocessing}
+I analyzed 97,358 Visium spots from 28 sections of 20 patients in the human myocardial infarction atlas of Kuppe et al.~\cite{kuppe}. The study includes control tissue (CTRL), remote zone (RZ), border zone (BZ), ischemic zone (IZ), and fibrotic zone (FZ). I normalized RNA counts to 10,000 per spot, applied a log transformation, selected 2,000 highly variable genes using the Seurat method in Scanpy~\cite{seurat,scanpy}, and standardized expression before principal component analysis (PCA)~\cite{sklearn}.
+
+For each section, I applied Macenko stain normalization~\cite{macenko} and extracted \HE{} patches approximately three spot diameters across. I combined 384 features from the HIPT ViT-S/16 encoder~\cite{hipt} with 16 handcrafted color and texture features after standardizing them within each section. Each modality was reduced to 40 principal components.
+\clearpage
+
+
+\term{Integration across sections}
+Within each tissue condition, I used section as the batch key for gene selection and fitted each PCA on the pooled sections. I applied Harmony~\cite{harmony} separately to RNA and \HE{} with section as the batch key and standardized each component across the group. This gives each modality a coordinate system shared by patients. Pairing the RNA and image components by index is a separate modeling choice. I performed no further PCA after fusion.
+
+I chose condition-specific integration because, in a joint analysis of all 28 sections, cross-section nearest neighbors were enriched for same-condition pairs (enrichment factors of 1.79 vs.\ 0.85 for other pairs). The difference by sequencing batch was smaller (1.11 vs.\ 0.94). For comparison, I repeated integration, concept construction, and calibration with all sections pooled (ALL).
+
+\term{Histological annotation}
+I clustered the image PC scores from all sections by $k$-means with $k=6$. I reviewed representative patches, tissue conditions, and marker gene expression, then consolidated the clusters into myocardium, vascular myocardium, and inflamed fibrotic tissue. I labeled spots with fewer than 150 unique molecular identifiers as low quality.
+
+\subsection{Reference concepts}
+For the per-section analysis, I generated spatial patterns separately in each section. For shared concepts, I constructed a reference graph for each condition and froze it before the sweep. In ALL, a single graph covered every section. Each spot was linked to its six nearest spatial neighbors in the section and to its three nearest spots from other patients in the concatenated RNA and image space $[u,v]$. Rigid registration of tissue masks had yielded little transfer to other patients. The graph instead defines correspondence using molecular and image features together with local spatial adjacency.
+
+The shared family contained 1,970 patterns per graph. Graph balls targeted 1, 2, 4, 8, 16, or 32\% of nodes. Eden growth generated irregular connected regions, and Gaussian functions of graph distance generated smooth patterns, both at scales of 2--20\%. Random Voronoi tessellations used 2--24 seeds. Two disjoint balls $A,B$ also defined a union $\one_A+\one_B$ and a signed contrast $\one_A-\one_B$.
+
+For pattern $m_c$, let $x_{sc,i}=m_c(q_{si})$ at the node $q_{si}$ of spot $i$ in section $s$. I centered and normalized each nonconstant target over the $N_s$ spots of its section,
+\begin{equation}
+ y_{sc}=\frac{x_{sc}-\bar{x}_{sc}\one}{\norm{x_{sc}-\bar{x}_{sc}\one}},
+ \qquad \bar{x}_{sc}=\frac{1}{N_s}\sum_{i=1}^{N_s}x_{sc,i}.
+ \label{eq:target}
+\end{equation}
+The positive support had to contain at least $\max\{3,\lfloor0.005N_s\rfloor\}$ spots. For signed contrasts the negative arm also needed at least three spots. To annotate a shared pattern, I retained the 20 genes with the highest pooled mean normalized expression and summarized histological labels. Each patient received equal weight, divided among evaluable sections. Within a section I used uniform weights for binary masks and the raw nonnegative weights for Gaussian bumps. I annotated the arms of each contrast separately.
+
+\subsection{Linear concept recoverability}
+Let $U=f_1(X_1)$ and $V=f_2(X_2)$ be frozen RNA and image features with matched rows and $d=40$ columns. In the equations below, $U$ and $V$ denote the section-centered matrices scaled by $1/\sqrt{N}$ for a section with $N$ spots. I formed 11 designs for $\alpha_k=k/10$, $k=0,\ldots,10$,
+\begin{equation}
+ Z(\alpha)=(1-\alpha)U+\alpha V=U+\alpha\Delta,\qquad \Delta=V-U .
+ \label{eq:mix}
+\end{equation}
+For $Y=[y_1,\ldots,y_C]\in\RR^{N\times C}$ with $\norm{y_c}=1$, the within-section ridge decoder~\cite{ridge} is
+\begin{equation}
+ B^\star=\underset{B\in\RR^{d\times C}}{\arg\min}\,\bigl\{\frob{Y-ZB}^{2}+\lambda\frob{B}^{2}\bigr\}
+       =(Z^\top Z+\lambda I_d)^{-1}Z^\top Y,\qquad\lambda>0 .
+ \label{eq:ridge}
+\end{equation}
+\clearpage
+
+Write $R=Y-ZB^\star$ and let $e_c$ be its $c$th column. The recoverability vector is $\mathbf r=\one_C-\operatorname{diag}(R^\top R)$, so $r_c(\alpha)=1-\norm{e_c(Z(\alpha))}^2$. Perfect reconstruction gives $r_c=1$. Predicting zero for every spot gives $r_c=0$.
+
+\subsection{Input perturbations with a refitted decoder}
+For fixed perturbations $(D_U,D_V)$ of the scaled inputs with $\frob{D_U}\leq\varepsilon_1$ and $\frob{D_V}\leq\varepsilon_2$, the perturbed mixture is $\widetilde Z=(1-\alpha)(U+D_U)+\alpha(V+D_V)$. The triangle inequality gives
+\begin{equation}
+ D(\alpha)=\widetilde Z-Z=(1-\alpha)D_U+\alpha D_V,\qquad
+ \norm{D(\alpha)}\leq(1-\alpha)\varepsilon_1+\alpha\varepsilon_2 .
+\end{equation}
+Here $\|\cdot\|_2$ is the spectral norm for matrices and the Euclidean norm for vectors. The bound below applies to any fixed $Z$ and $\norm{D}\leq\rho$. Refitting ridge changes the coefficients as well as the input. By the Woodbury identity, with $y_c$ held fixed,
+\begin{align}
+ e_c(Z)&=\bigl[I_N-Z(Z^\top Z+\lambda I_d)^{-1}Z^\top\bigr]y_c=T(Z)y_c,
+ & T(Z)&=\lambda(ZZ^\top+\lambda I_N)^{-1}.\label{eq:wood}
+\end{align}
+It follows that $\norm{e_c(Z+D)-e_c(Z)}\leq\norm{T(Z+D)-T(Z)}$. I bound the latter in three ways.
+
+\term{Spectral bound}
+For each eigenvalue $\mu\geq0$ of $ZZ^\top$, the corresponding eigenvalue of $T(Z)$ is $\lambda/(\mu+\lambda)\in(0,1]$. Both residual operators lie between $0$ and $I_N$ in the positive semidefinite order. Their difference lies between $-I_N$ and $I_N$, so its spectral norm is at most one.
+
+\term{Path bound}
+Set $Z_t=Z+tD$ and $A_t=Z_tZ_t^\top+\lambda I_N$ for $0\leq t\leq1$. Differentiating $A_tA_t^{-1}=I_N$ gives $(A_t^{-1})'=-A_t^{-1}A_t'A_t^{-1}$. Thus
+\begin{align}
+ \frac{d}{dt}T(Z_t)&=-\lambda A_t^{-1}(DZ_t^\top+Z_tD^\top)A_t^{-1},\nonumber\\
+ \norm{\frac{d}{dt}T(Z_t)}
+ &\leq 2\lambda\norm{A_t^{-1}Z_t}\norm{D}\norm{A_t^{-1}}
+ \leq 2\rho\max_i\frac{\sigma_i(Z_t)}{\sigma_i(Z_t)^2+\lambda}
+ \leq \frac{\rho}{\sqrt{\lambda}} .\label{eq:path}
+\end{align}
+The second inequality uses $\norm{A_t^{-1}}\leq1/\lambda$ and the singular values of $Z_t$. The last follows from $\sigma^2+\lambda\geq2\sigma\sqrt{\lambda}$. Integrating the derivative from zero to one gives the same upper bound on the change in $T$.
+
+\term{Resolvent bound}
+For $K=ZZ^\top$ and $\widetilde K=(Z+D)(Z+D)^\top$, expanding $\widetilde K-K=ZD^\top+DZ^\top+DD^\top$ gives $\norm{\widetilde K-K}\leq2\norm{Z}\rho+\rho^2$. The resolvent identity gives
+\begin{equation}
+ T(Z+D)-T(Z)=\lambda(\widetilde K+\lambda I_N)^{-1}(K-\widetilde K)(K+\lambda I_N)^{-1}.
+\end{equation}
+Both inverses have norm at most $1/\lambda$. Combining all three bounds yields
+\begin{equation}
+ \norm{e_c(Z+D)-e_c(Z)}
+ \leq\beta(Z,\rho):=\min\left\{1,\frac{\rho}{\sqrt{\lambda}},
+              \frac{2\norm{Z}\rho+\rho^2}{\lambda}\right\}.\label{eq:beta}
+\end{equation}
+At each weight write $a_c=\norm{e_c(Z)}$ and $\beta_k=\beta(Z(\alpha_k),\rho)$. The triangle and reverse triangle inequalities, together with $\norm{e_c(Z+D)}\leq1$, give the interval
+\begin{equation}
+ I_c(\alpha_k)=[r_c^-(\alpha_k),r_c^+(\alpha_k)]
+ =\left[1-\min\{1,a_c+\beta_k\}^2,\quad 1-\max\{0,a_c-\beta_k\}^2\right].\label{eq:perinterval}
+\end{equation}
+
+\subsection{A hybrid monitor for the mixing sweep}
+The continuous state follows $d\alpha/d\tau=1$ and $dZ/d\tau=\Delta$ from $\alpha=0$ to $1$, where $\tau$ indexes the sweep. For concept $c$, the smallest interval enclosing the two endpoint intervals has limits
+\begin{equation}
+ L_c=\min_{j\in\{0,1\}}r_c^-(j),\qquad U_c=\max_{j\in\{0,1\}}r_c^+(j).
+\end{equation}
+\clearpage
+The discrete state is initialized to zero, updated at each interior grid point, and held between updates. With the prespecified tolerance $\delta=0.05$, the update rule is
+\begin{equation}
+ q_c(\alpha_k)=
+ \begin{cases}
+ +1 & \text{if } r_c^-(\alpha_k)>U_c+\delta \quad\text{(emergence, E)},\\
+ -1 & \text{if } r_c^+(\alpha_k)<L_c-\delta \quad\text{(disappearance, D)},\\
+ 0 & \text{otherwise}.
+ \end{cases}\label{eq:monitor}
+\end{equation}
+A nonzero state certifies the direction of the excursion for every allowed perturbation at that weight. The gap beyond the threshold is a lower bound on the excess gain or loss. Consecutive samples in one nonzero state form a single excursion. The tables count each section--concept pair once per event type if it enters that state anywhere on the grid. A nominal call uses $\rho=0$.
+
+A zero state can also arise when intervals overlap. To certify absence, I require, at \emph{every} interior point,
+\begin{equation}
+ r_c^+(\alpha_k)\leq\max_{j\in\{0,1\}}r_c^-(j)+\delta,\qquad
+ r_c^-(\alpha_k)\geq\min_{j\in\{0,1\}}r_c^+(j)-\delta .\label{eq:absence}
+\end{equation}
+Cases with neither a certified event nor certified absence remain unresolved. I distinguish patterns with nominal recoverability below $\delta$ throughout, since a uniformly weak decoder can also satisfy the absence criterion. All guarantees apply to the sampled weights.
+
+\subsection{Shared concepts and held-out patients}
+For a shared concept $c$, let $\mathcal T_c$ contain the evaluable sections from at least two training patients, excluding all sections of the patient under evaluation. For clarity, write $X_s(\alpha)=[(1-\alpha)U_s+\alpha V_s]/\sqrt{N_s}$ using the centered, unscaled features of section $s$. At each mixing weight I fit one pooled decoder,
+\begin{equation}
+ \bh_c(\alpha)=\underset{b}{\arg\min}
+ \left\{\sum_{s\in\mathcal T_c}w_{sc}\norm{y_{sc}-X_s(\alpha)b}^2+\lambda\norm b^2\right\},
+ \qquad \sum_{s\in\mathcal T_c}w_{sc}=1.\label{eq:pooled}
+\end{equation}
+Each training patient receives equal total weight, divided equally among their evaluable sections. I selected one $\lambda$ per analysis by minimizing the mean leave-one-patient-out squared residual across evaluable pairs and mixing weights. Selection and evaluation used the same folds. For a held-out section $s$ the fitted decoder stays fixed. Set
+\begin{equation}
+ a_{sc}(\alpha)=\norm{y_{sc}-X_s(\alpha)\bh_c(\alpha)},\qquad
+ \eta_c(\alpha)=\rho\norm{\bh_c(\alpha)}.
+\end{equation}
+If each normalized modality perturbation has spectral norm at most $\rho$, the mixed perturbation $D$ does too. Since $\norm{D\bh_c}\leq\eta_c$, the held-out interval becomes
+\begin{equation}
+ I_{sc}(\alpha)=\left[1-(a_{sc}+\eta_c)^2,\quad 1-\max\{0,a_{sc}-\eta_c\}^2\right].\label{eq:held}
+\end{equation}
+A held-out residual norm can exceed one, giving negative recoverability. The interval in Eq.~\eqref{eq:held} replaces Eq.~\eqref{eq:perinterval} in the same monitor. It is conditional on preprocessing and the fitted decoder. I call a shared concept replicated if the same event type is certified in at least two patients.
+
+\subsection{Calibrating the perturbation radius}
+\term{Within sections}
+I planted signals in disjoint spatial masks and screened stable targets as negative controls. For each candidate $\lambda$, I found the largest radius that met the 90\% targets for both controls in each condition. I chose the penalty maximizing the smallest of those radii across conditions, giving $\widehat\lambda=3$. Table~\ref{tab:per} reports the corresponding condition-specific radii.
+\clearpage
+
+
+\term{Shared concepts}
+For each group I placed two disjoint graph balls $A,B$, each covering 6\% of the graph. I added $\gamma$ to one fixed RNA coordinate on $A$ and the same image coordinate on $B$ in every section. The union $\one_A+\one_B$ served as a positive control for E and the signed contrast $\one_A-\one_B$ for D. I used 20 placements and froze the smallest $\gamma^\star$ for which both events passed at $\rho=0$ in at least 95\% of evaluable placement--section comparisons. Negative controls were unplanted concepts whose nominal scores stayed within $\delta/2$ of the endpoint range throughout the sweep.
+
+With $\lambda$ fixed, I took the largest tested radius at which at least 90\% of positive controls retained both events ($\rho_+$) and the largest radius at which at least 90\% of negative controls had certified absence ($\rho_-$). I used $\rh=\min\{\rho_+,\rho_-\}$ and treated a group without a passing positive radius as uncalibrated. Each group used its own radius. A direct comparison at a common perturbation level would use the smallest validated radius among the groups.
+
+\subsection{Comparisons and sensitivity analysis}\label{sec:sensitivity}
+\term{Cross-patient variation}
+For each spot, I considered convex combinations of its paired features and those of spots from other patients within a distance cutoff $r_q$ in $[u,v]$. I fixed $r_q$ at quantile $q$ of the cross-patient nearest-neighbor distances and used the same convex weights in both modalities. For each modality, I took the tighter of two bounds on the perturbation norm, one based on rowwise displacement and one on the sum of displacement outer products. I divided by $\sqrt{N_s}$ and took the maximum over sections and modalities. By convexity, this common radius $\bar\rho_{\rm hull}$ covers the full sweep.
+
+\term{Relative gain}
+For pairs with $r_{\rm end}=\max\{r(0),r(1)\}\geq0.05$, I used an SIS-style score~\cite{richter,cellcode},
+\begin{equation}
+ G=\frac{\max_{1\leq k\leq9}r(\alpha_k)-r_{\rm end}}{r_{\rm end}} .
+ \label{eq:gain}
+\end{equation}
+The cutoff keeps the denominator away from zero. This score compares nominal recoverability with the better endpoint, whereas certification requires an absolute gap under perturbations.
+
+\term{Choice of coordinates}
+I reran the shared-concept search with the image features replaced by $VQ$, using a common orthogonal $Q$ within each analysis. I drew ten random rotations and ten sign flips per condition and five of each for ALL. I also fitted an orthogonal Procrustes map~\cite{proc} by minimizing $\frob{VQ-U}$ over all paired spots. I held the graph, concepts, and penalty fixed and recalibrated the radius after each transformation. This tests the pairing of axes while preserving spot correspondence and distances within each modality.
+
+For each original binary D, I measured the largest spot intersection over union (IoU) with any binary D in the same section after transformation. I report the mean over cases with a match. For comparison I drew 200 sets of random concepts matched by section, count, family, and scale. This comparison excludes smooth and signed patterns.
+
+\section{Results}
+\subsection{Per-section analysis of spatial patterns}
+A concept was defined as a spatial pattern over a tissue section and represented by a vector of spot-level weights. Examples included circular regions, Voronoi domains, and Gaussian bumps. For each concept, I used a ridge decoder to quantify how well these weights could be reconstructed from a weighted combination of the RNA and \HE{} embeddings. I denote the resulting recoverability score by $r(\alpha)$, where $\alpha=0$ corresponds to RNA alone, $\alpha=1$ to \HE{} alone, and $\alpha=0.5$ to an equal-weight mixture. An intermediate score more than $\delta$ above both endpoints indicated nominal E, and one more than $\delta$ below both indicated nominal D (Fig.~\ref{fig:section}).
+
+Of the 106,959 evaluated section--concept pairs, 344 exhibited certified disappearance and none exhibited certified emergence at the selected regularization strength ($\lambda=3$, Table~\ref{tab:per}). No emergence was detected at this penalty even when the perturbation radius was set to zero.
+\clearpage
+
+% Per-section examples and their original tissue and expression annotations.
+\noindent\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\renewcommand{\platewidth}{0.967}
+\plate{(a)}{Spatial concepts and recoverability}{section-curves}
+\plate{(b)}{Histological labels and gene expression}{section-annotations}
+\caption{Per-section events, read from left to right across rows. (a) Each map is paired with $r(\alpha)$. The gray band spans the unimodal scores. The first five examples show certified D at $\lambda=3$ (red) and the last four show nominal E at $\lambda=0.3$ (blue). (b) The same examples in the same order, with the \HE{} annotation on the left and the top-20 gene score on the right.}\label{fig:section}
+\end{minipage}
+
+\vspace{8pt}
+\noindent\begin{minipage}{\linewidth}
+\captionsetup{type=table}
+\caption{Per-section events by tissue condition. Certified D uses $\lambda=3$ at the calibrated radius $\rh_g$. Nominal E uses the weaker penalty $\lambda=0.3$ at $\rho=0$.}\label{tab:per}
+\centering\small
+\begin{tabular*}{0.90\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Condition & $\rh_g$ & Certified D & Nominal E \\
+\midrule
+CTRL & 0.0170 & 0 & 0 \\
+RZ   & 0.0155 & 64 & 0 \\
+BZ   & 0.0160 & 28 & 0 \\
+IZ   & 0.0140 & 190 & 52 \\
+FZ   & 0.0135 & 62 & 18 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+\clearpage
+
+Although emergence and disappearance were defined symmetrically relative to the unimodal endpoints, their detectability can differ. With strong ridge regularization, the leading-order term in the within-section recoverability is convex in the mixing weight. For fixed $U,V$ and unit-norm $y_c$, expanding Eq.~\eqref{eq:wood} as $\lambda$ increases gives
+\begin{equation}
+ r_c(\alpha)=1-\norm{e_c(Z(\alpha))}^2
+ =\frac{2}{\lambda}\norm{(1-\alpha)U^\top y_c+\alpha V^\top y_c}^2
+ +O(\lambda^{-2}).\label{eq:expansion}
+\end{equation}
+The vector inside the norm is a weighted combination of two vectors that quantify the alignment of each modality with the concept. Its squared norm is convex in $\alpha$. Under this approximation, the intermediate score is bounded above by the larger endpoint score. Partial cancellation between modality contributions can still produce an intermediate decrease.
+
+With weaker regularization ($\lambda=0.3$) and no perturbation ($\rho=0$), I detected 70 nominal emergence events, all in IZ (52) and FZ (18). IZ also had the largest number of certified disappearance events. A representative \emph{disappearance} occurred in a fibrotic region of IZ section ACH0012. Its recoverability was $r=0.36$ with either RNA or \HE{} alone and decreased to $r=0.20$ with an equal-weight mixture. \HE{} annotation classified 79\% of the spots as inflamed fibrotic tissue, and the region was enriched for \textit{COL1A1}, \textit{COL3A1}, and \textit{POSTN}. The concentration of events in IZ and FZ is consistent with the heterogeneity observed in gene expression and histology in these regions.
+
+\subsection{Shared concepts within tissue conditions and across the cohort}
+I defined shared concepts on a separate reference graph for each tissue condition and evaluated their recoverability using a pooled ridge decoder in a leave-one-patient-out design. Certification required the recoverability interval at an intermediate mixing weight to lie more than $\delta=0.05$ above or below the unimodal reference interval. This analysis yielded two certified emergence events, both in FZ, and 62 certified disappearance events (Fig.~\ref{fig:condition}). Four concepts exhibited certified disappearance in at least two patients.
+
+One of the two emergence events occurred in a small perivascular region in FZ section ACH008, covering approximately 1.5\% of the section. \HE{} annotation classified 59\% of spots in this region as vascular myocardium, compared with 8\% in the background. The region was enriched for complement and immunoglobulin genes, including \textit{C3}, \textit{C7}, and \textit{IGKC}. Recoverability increased from $-0.04$ with RNA alone and $-0.02$ with \HE{} alone to $0.05$ with an equal-weight mixture. Absolute recoverability remained modest for this small spatial domain. The second FZ emergence event involved a mitochondrial expression gradient in ACH006 that may reflect spatial variation in mitochondrial content or RNA capture depth.
+
+The four concepts with replicated disappearance included two RZ patterns with gene expression consistent with perivascular stroma and macrophage-associated vascular stroma, respectively. The IZ pattern combined collagen and immunoglobulin enrichment, consistent with a fibrotic region containing antibody-secreting cells. The FZ pattern was enriched for cardiomyocyte contractile genes.
+
+Pooling all 28 sections yielded three certified emergence events and 235 certified disappearance events (Fig.~\ref{fig:all}). Thirty concepts exhibited certified disappearance in at least two patients. Two emergence events occurred in ACH0010 and corresponded to putative plasma cell--rich and C1Q$^{+}$/HLA-DR$^{+}$ macrophage-rich regions. The third involved a mitochondrial gene expression gradient in 10X0017.
+
+One putative macrophage--matrix pattern, enriched for \textit{C1QA}, \textit{C1QB}, \textit{CD163}, \textit{APOE}, and \textit{COL3A1}, exhibited certified disappearance in three patients. In ACH0011, recoverability was 0.32 with RNA alone and 0.31 with \HE{} alone, decreasing to 0.15 with an equal-weight mixture (Fig.~\ref{fig:all}a, lower left).
+
+Both analyses identified patterns involving complement genes such as \textit{C3} and \textit{C1QA}. Which patterns showed events depended on the sections integrated. I excluded each evaluation patient from decoder fitting, but Harmony and graph construction used all sections in each analysis. Replication is therefore conditional on this shared representation. The proposed plasma cell, macrophage, and fibrotic identities remain biological hypotheses based on gene enrichment and \HE{} composition.
+
+\clearpage
+
+\noindent\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\renewcommand{\platewidth}{0.904}
+\plate{(a)}{Spatial concepts and recoverability within tissue conditions}{condition-curves}
+\plate{(b)}{Corresponding histological labels and gene expression}{condition-annotations}
+\caption{Shared concepts within tissue conditions. (a) Each example shows spatial weights and recoverability across the mixing sweep. Blue indicates E and red indicates D. Shading shows the recoverability bounds at the indicated $\rho$. For certification, the entire interval must lie more than 0.05 above or below the gray endpoint band at the calibrated radius. Examples labeled nominal use $\rho=0$. (b) Corresponding \HE{} labels and top-20 gene scores, in the same order as (a).}\label{fig:condition}
+\end{minipage}
+\clearpage
+
+\noindent\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\renewcommand{\platewidth}{0.98}
+\plate{(a)}{Spatial concepts and recoverability in the pooled analysis}{pooled-curves}
+\plate{(b)}{Corresponding histological labels and gene expression}{pooled-annotations}
+\caption{All-sample concepts in the sections where the events occurred. The top row of (a) shows the three certified E events and the bottom row shows three examples of certified D at $\rh=0.037$. Each position in (b) pairs the corresponding histological annotation with its top-20 gene score.}\label{fig:all}
+\end{minipage}
+
+\vspace{9pt}
+
+\subsection{Comparison with convex-hull certification and relative gain}
+The convex-hull approach yielded substantially larger perturbation radii than the control-calibrated approach (Table~\ref{tab:hull}). In the all-sample analysis, the smallest tested hull radius was 0.40, compared with the calibrated radius of 0.037. No emergence or disappearance events were certified at any tested hull radius in either the condition-specific or the all-sample analysis.
+
+\vspace{7pt}
+\noindent\begin{minipage}{\linewidth}
+\captionsetup{type=table}
+\caption{Control calibration and convex-hull comparison. E/D entries count section--concept pairs. Parentheses give the number of distinct D concepts certified or detected in at least two patients at the indicated radius. The three hull radii correspond to $q=0.01,0.10,0.50$. Each row uses one ridge penalty.}\label{tab:hull}
+\centering
+\small\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrcrr@{}}
+\toprule
+& & & \multicolumn{3}{c}{Control radii} & \multicolumn{1}{c}{Hull radii} & \multicolumn{2}{c}{E/D (replicated D)}\\
+\cmidrule(lr){4-6}\cmidrule(lr){7-7}\cmidrule(l){8-9}
+Group & $\hat\lambda$ & $\gamma^\star$ & $\rho_+$ & $\rho_-$ & $\rh$ & $\bar\rho_{\rm hull}$ & At $\rh$ & At $\rho=0$\\
+\midrule
+CTRL & 0.3 & 3 & 0.0090 & 0.0465 & \textbf{0.0090} & 0.26 / 1.44 / 4.91 & 0/2 (0) & 0/3 (0)\\
+RZ   & 0.1 & 6 & 0.0750 & 0.0395 & \textbf{0.0395} & 0.24 / 1.31 / 5.11 & 0/20 (2) & 3/62 (5)\\
+BZ   & 0.3 & 6 & 0.0650 & 0.0475 & \textbf{0.0475} & 0.21 / 1.21 / 4.41 & 0/0 (0) & 0/7 (1)\\
+IZ   & 0.1 & 6 & 0.0370 & 0.0345 & \textbf{0.0345} & 0.56 / 2.07 / 4.96 & 0/20 (1) & 10/157 (26)\\
+FZ   & 0.1 & 4 & 0.0170 & 0.0335 & \textbf{0.0170} & 0.37 / 2.08 / 5.05 & 2/20 (1) & 6/51 (5)\\
+\midrule
+ALL  & 0.03 & 6 & 0.0400 & 0.0370 & \textbf{0.0370} & 0.40 / 2.86 / 5.52 & 3/235 (30) & 42/698 (154)\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright\footnotesize At each of the three hull radii, every group and the pooled analysis yielded 0 E and 0 D.
+\end{minipage}
+\clearpage
+
+In ALL, 1,432 of 16,783 eligible pairs (8.5\%) had a relative gain above 10\% (Eq.~\eqref{eq:gain}, Table~\ref{tab:sis}), including all three certified E events. A small endpoint score can inflate relative gains. Certification requires an absolute gap that persists under perturbations.
+
+\vspace{4pt}
+\noindent\begin{minipage}{\linewidth}
+\captionsetup{type=table}
+\caption{SIS-style gains and certified emergence. The two $G$ columns use only pairs with $r_{\rm end}\geq0.05$. The certification columns use all evaluable pairs, including those with weak or negative endpoints.}\label{tab:sis}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Group & All pairs & Eligible & $G>0.10$ & $G<-0.10$ & E at $\rh$ & E at hull \\
+\midrule
+CTRL & 7,771 & 2,703 & 39 (1.4\%) & 46 & 0 & 0 \\
+RZ & 11,605 & 3,339 & 143 (4.3\%) & 67 & 0 & 0 \\
+BZ & 5,700 & 1,896 & 16 (0.8\%) & 219 & 0 & 0 \\
+IZ & 17,185 & 6,163 & 707 (11.5\%) & 193 & 0 & 0 \\
+FZ & 11,517 & 4,676 & 308 (6.6\%) & 111 & 2 & 0 \\
+\midrule
+ALL & 53,300 & 16,783 & 1,432 (8.5\%) & 468 & 3 & 0 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\section{Discussion}
+Disappearance was more frequent than emergence. Within sections, I certified 344 losses and no gains. The condition-specific analysis yielded 62 losses and two gains, with both gains in FZ. CTRL had two certified losses, compared with 20 each in RZ and IZ. The groups differed in the number of evaluated pairs and the calibrated radius. In ALL, I found 235 losses and three gains. Four loss patterns recurred across patients within conditions and 30 in ALL. Pooling changes the graph, concepts, and decoder, so the counts describe different searches.
+
+\subsection{Sensitivity to the choice of PCA axes}
+RNA and \HE{} share spot locations, but their PCA axes are estimated separately. Flipping the sign of an image component preserves image-only ridge predictions yet can turn reinforcement into cancellation in the sum. Rotations test a broader change of basis. At $\rho=0$, I found 62 D events in RZ and 157 in IZ. Rotation gave means of 20 (range 8--55) and 209 (83--401), respectively. Across analyses, mean Jaccard overlap between the original and rotated sets of D pairs was only 0.01--0.14. After recalibration, RZ had 0--4 D events per rotation. Of the 20 original certified D events, 18 came from one section (ACH0028). After Procrustes alignment and recalibration, certified D fell from 62 to zero across conditions and from 235 to two in ALL, where certified E rose from three to 16. The alignment used all patients, so this comparison is exploratory.
+
+Some regions recurred despite changes in concept identity. At $\rho=0$, mean best-match IoU in RZ was 0.22 after rotation and 0.29 after sign flips, compared with 0.08 and 0.11 for matched random concepts. In IZ the values were 0.32 and 0.36, compared with 0.19 and 0.22. Only 87 of 190 RZ event--rotation comparisons had a match. Including the rest as zeros reduces the rotation mean to about 0.10. This comparison measures spatial agreement. It cannot estimate the false discovery rate across the full search.
+
+\subsection{Limitations and future work}
+\term{Fusion and decoding}
+Strong ridge penalties favor dips (Eq.~\eqref{eq:expansion}), yet gains after alignment show that a linear mixture can yield emergence. Even a multilayer perceptron (MLP) cannot distinguish pairs with the same sum. I would keep the decoder fixed and test nonlinear fusion that learns interactions from separate inputs~\cite{comm}. Ideally, event calls would be invariant to independent orthogonal changes of basis.
+
+\term{Nonlinear decoders}
+MLP training depends on initialization and optimization. Experiments can probe sensitivity, but certifying a refitted MLP would require bounding how perturbations change the learned parameters.
+
+\term{Spatial uncertainty}
+The hull results illustrate how conservative a single norm bound can be. Modeling spatial dependence may tighten it. Since Visium spots can contain several cells, comparing PCA and graph-based embeddings~\cite{spagcn} at single-cell resolution could help separate local context from cell mixture.
+\clearpage
+
+\section{Conclusion}
+The hybrid monitor certifies a change in what a decoder can recover at a tested mixing weight. In cardiac tissue, losses were more common than gains. In RZ and IZ, some losses recurred in overlapping regions even when the specific concepts changed. Certification establishes robustness to bounded perturbations for a chosen fusion rule. Testing whether the same event survives a change of coordinates requires a separate experiment.
+
+\begingroup
+\small
+\section*{Appendix. Implementation and sensitivity checks}
+The analysis code is available at \href{https://github.com/JB243/concept_observability/tree/main}{\texttt{github.com/JB243/concept\_observability}} (commit \href{https://github.com/JB243/concept_observability/commit/d242d1188973f2169b476827effe38dcb6205c91}{\texttt{d242d11}}). Given the separately prepared Visium metadata and annotated H5AD files, \texttt{run\_all.sh} runs the main analysis and \texttt{verify.py} checks the results against the reference events. The additional orientation tests followed Sec.~III.\ref{sec:sensitivity} and are separate from this release. For each transformed embedding I refitted the decoders and repeated calibration with controls planted in coordinate 38. The direction of the planted signal therefore varied across runs.
+
+\section*{Acknowledgments}
+I began this project with Jiwoo Noh, a PhD student in Biomedical Engineering at Johns Hopkins University. Professor Necmiye Ozay's ECE 563 course at the University of Michigan informed the mathematical formulation.
+
+\noindent\textit{Generative AI use.} I used OpenAI's ChatGPT to discuss the analysis, check references, draft and edit the manuscript, and prepare the \LaTeX{} files.
+\par\endgroup
+
+% References in citation order. Each title links to the publication.
+\begingroup
+\fontsize{8.6}{10.2}\selectfont
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1.7pt}
+\setlength{\parskip}{0pt}
+\setlength{\parsep}{0pt}
+\bibitem{lu} M. Y. Lu et al., \paperref{10.1038/s41591-024-02856-4}{“A visual-language foundation model for computational pathology,”} \emph{Nat. Med.}, vol. 30, pp. 863--874, 2024.
+\bibitem{kuppe} C. Kuppe et al., \paperref{10.1038/s41586-022-05060-x}{“Spatial multi-omic map of human myocardial infarction,”} \emph{Nature}, vol. 608, pp. 766--777, 2022.
+\bibitem{donze} A. Donz\'e and O. Maler, \paperref{10.1007/978-3-642-15297-9_9}{“Robust satisfaction of temporal logic over real-valued signals,”} in \emph{Proc. FORMATS}, 2010, pp. 92--106.
+\bibitem{huh} M. Huh, B. Cheung, T. Wang, and P. Isola, \href{https://proceedings.mlr.press/v235/huh24a.html}{“Position: The Platonic Representation Hypothesis,”} in \emph{Proc. ICML}, vol. 235, 2024, pp. 20617--20642.
+\bibitem{jepa} R. Balestriero and Y. LeCun, \href{https://arxiv.org/abs/2610.39302}{“Proving and improving the Platonic Representation Hypothesis with JEPAs,”} arXiv:2610.39302, 2026.
+\bibitem{pid} P. L. Williams and R. D. Beer, \href{https://arxiv.org/abs/1004.2515}{“Nonnegative decomposition of multivariate information,”} arXiv:1004.2515, 2010.
+\bibitem{richter} T. Richter et al., \paperref{10.1038/s42256-026-01328-3}{“Multimodal cell foundation models require synergistic integration beyond alignment,”} \emph{Nat. Mach. Intell.}, vol. 8, pp. 1756--1772, 2026.
+\bibitem{comm} B. Dufumier, J. Castillo Navarro, D. Tuia, and J.-P. Thiran, \href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/108030643e640ac050e0ed5e6aace48f-Abstract-Conference.html}{“What to align in multimodal contrastive learning?”} in \emph{Proc. ICLR}, 2025.
+\bibitem{mdl} E. Voita and I. Titov, \paperref{10.18653/v1/2020.emnlp-main.14}{“Information-theoretic probing with minimum description length,”} in \emph{Proc. EMNLP}, 2020, pp. 183--196.
+\bibitem{sparc} A. Nasiri-Sarvi, H. Rivaz, and M. S. Hosseini, \href{https://arxiv.org/abs/2507.06265}{“SPARC: Concept-aligned sparse autoencoders for cross-model and cross-modal interpretability,”} arXiv:2507.06265, 2025, revised 2026.
+\bibitem{spagcn} J. Hu et al., \paperref{10.1038/s41592-021-01255-8}{“SpaGCN: Integrating gene expression, spatial location and histology to identify spatial domains and spatially variable genes by graph convolutional network,”} \emph{Nat. Methods}, vol. 18, pp. 1342--1351, 2021.
+\bibitem{argo} V. Ravikumar and C. Ma, \href{https://github.com/CM-Compbio-Group/ARGO}{“ARGO: Differential testing along spatio-temporal trajectories for sequencing data,”} GitHub, 2026.
+\bibitem{ozay} N. Ozay, M. Sznaier, C. M. Lagoa, and O. I. Camps, \paperref{10.1109/TAC.2011.2166295}{“A sparsification approach to set membership identification of switched affine systems,”} \emph{IEEE Trans. Autom. Control}, vol. 57, no. 3, pp. 634--648, 2012.
+\bibitem{seurat} R. Satija et al., \paperref{10.1038/nbt.3192}{“Spatial reconstruction of single-cell gene expression data,”} \emph{Nat. Biotechnol.}, vol. 33, pp. 495--502, 2015.
+\bibitem{scanpy} F. A. Wolf, P. Angerer, and F. J. Theis, \paperref{10.1186/s13059-017-1382-0}{“SCANPY: Large-scale single-cell gene expression data analysis,”} \emph{Genome Biol.}, vol. 19, art. 15, 2018.
+\bibitem{sklearn} F. Pedregosa et al., \href{https://www.jmlr.org/papers/v12/pedregosa11a.html}{“Scikit-learn: Machine learning in Python,”} \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{macenko} M. Macenko et al., \paperref{10.1109/ISBI.2009.5193250}{“A method for normalizing histology slides for quantitative analysis,”} in \emph{Proc. IEEE ISBI}, 2009, pp. 1107--1110.
+\bibitem{hipt} R. J. Chen et al., \paperref{10.1109/CVPR52688.2022.01567}{“Scaling vision transformers to gigapixel images via hierarchical self-supervised learning,”} in \emph{Proc. IEEE/CVF CVPR}, 2022, pp. 16144--16155.
+\bibitem{harmony} I. Korsunsky et al., \paperref{10.1038/s41592-019-0619-0}{“Fast, sensitive and accurate integration of single-cell data with Harmony,”} \emph{Nat. Methods}, vol. 16, pp. 1289--1296, 2019.
+\bibitem{ridge} A. E. Hoerl and R. W. Kennard, \paperref{10.1080/00401706.1970.10488634}{“Ridge regression: Biased estimation for nonorthogonal problems,”} \emph{Technometrics}, vol. 12, pp. 55--67, 1970.
+\bibitem{cellcode} Microsoft, \href{https://github.com/microsoft/cell_synergy}{\emph{cell\_synergy}: Code for synergistic information in multimodal cell foundation models}, GitHub, 2026.
+\bibitem{proc} P. H. Sch\"onemann, \paperref{10.1007/BF02289451}{“A generalized solution of the orthogonal Procrustes problem,”} \emph{Psychometrika}, vol. 31, pp. 1--10, 1966.
+\end{thebibliography}
+\endgroup
+\end{document}
